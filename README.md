@@ -1,80 +1,48 @@
-# 🧭 TripWise — AI Travel Planner for Students
+# TripWise AI - Smart Student Travel Planner
 
-AI-powered travel itinerary generator built for students on a budget. Enter your destination, budget, and interests — get a day-by-day itinerary with an interactive map, cost breakdowns, and downloadable PDF.
+TripWise is a premium AI-powered travel planning application designed to help students and budget-conscious travelers design perfect adventures. It transforms high-level goals into detailed, dependency-aware itineraries with interactive maps and full PDF export capabilities.
 
-**Completely free. No accounts. No database. No paid APIs.**
+**Live Demo:** [https://trip-wise-vert.vercel.app/](https://trip-wise-vert.vercel.app/)
+
+## 🚀 Key Features
+
+- **30-Day Itinerary Support**: Unlike standard planners, TripWise uses a dynamic chunking engine to generate detailed plans for trips up to a full month.
+- **Tabbed Navigation**: A sleek, focused UI that replaces endless scrolling with optimized daily views.
+- **High-Performance PDF Export**: Export your entire multi-day trip into a polished PDF document for offline access.
+- **Interactive Visual Routes**: Powered by Leaflet and OpenStreetMap, every activity is geocoded and pinned on an interactive map.
+- **Survival Budget Guardrails**: Built-in mathematical validation ensures travel plans never drop below a "survival baseline" of $10/day per person.
+- **Dynamic Budgeting**: Funds are intelligently distributed across the entire trip to prevent budget exhaustion in the final days.
+
+## 🛠️ Technical Challenges & Solutions
+
+### 1. The "OKLAB" PDF Crash
+
+**Problem**: Modern Tailwind v4 styling uses sophisticated color spaces (OKLAB/OKLCH) that caused standard `html2canvas` builds to crash during PDF generation.
+**Solution**: We migrated to `html2canvas-pro`, a specialized fork that correctly parses high-resolution color functions, and implemented an absolute off-screen capture wrapper for perfect rendering.
+
+### 2. API Token Limit Constraints
+
+**Problem**: Generating 30-day itineraries in a single call often exceeded LLM token limits and resulted in truncated or shallow responses.
+**Solution**: We implemented a **Windowed Output Loop** on the frontend. TripWise now sequentially requests 5-day "chunks" from the AI, intelligently merging them while subtracting costs from a rolling budget ledger.
+
+### 3. Layout Containment Issues
+
+**Problem**: Complex modal layouts (like the Developer Profile) were being clipped by parent overflow containers or pinning to the top of the viewport incorrectly.
+**Solution**: Refactored critical UI components to use **React Portals**, detaching them from the local DOM tree and attaching them directly to the document body for robust, layout-independent positioning.
+
+## 📦 Tech Stack
+
+- **Frontend**: Next.js 16 (App Router), Tailwind CSS v4, Lucide Icons
+- **Backend**: Next.js API Routes (Serverless)
+- **AI Engine**: Groq (Llama 3.3 70B) & Together AI (Llama 3.1 8B)
+- **Mapping**: Leaflet.js & OpenStreetMap
+- **PDF Generation**: html2canvas-pro & jsPDF
+
+## 👨‍💻 Developer
+
+**K. Niranjan Varma**
+_Machine Learning Engineer | Python Developer_
 
 ---
 
-## ✨ Features
-
-- **AI Itineraries** — powered by Google Gemini (free tier)
-- **Interactive Map** — Leaflet + OpenStreetMap with numbered pins for every activity
-- **Boarding-Pass Cards** — each day styled like a torn ticket stub
-- **Budget Tracking** — per-activity costs in a monospace "ledger" font (IBM Plex Mono)
-- **PDF Export** — download your itinerary as a clean PDF, even on mobile
-- **API Key Management** — optionally bring your own Gemini key (saved in your browser only)
-
-## 🔑 API Key
-
-TripWise ships with a built-in Gemini API key so the app works **immediately out of the box**. If you hit the daily free quota, you can add your own free key:
-
-1. Go to [aistudio.google.com](https://aistudio.google.com)
-2. Click **Get API Key** → **Create API key**
-3. In TripWise, click **⚙ Settings** (top-right) and paste your key
-
-Your key stays in `localStorage` — it's never sent to any server except Google's Gemini API.
-
-## 🚀 Run Locally
-
-```bash
-cd tripwise
-npm install
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000).
-
-## 🌐 Deploy to Vercel
-
-1. Push this repo to GitHub
-2. Go to [vercel.com](https://vercel.com) → **Import Project** → select your repo
-3. Click **Deploy** — no environment variables needed (the built-in key is hardcoded)
-
-That's it. The app uses `force-dynamic` on the API route, so Vercel won't try to statically cache it.
-
-## 🛠 Tech Stack
-
-| Layer     | Tech                                        |
-| --------- | ------------------------------------------- |
-| Framework | Next.js 14+ (App Router, JavaScript)        |
-| Styling   | Tailwind CSS v4                             |
-| AI        | Google Gemini (via `@google/generative-ai`) |
-| Map       | Leaflet + react-leaflet + OpenStreetMap     |
-| Geocoding | OpenStreetMap Nominatim (free, no key)      |
-| PDF       | jspdf + html2canvas (client-side)           |
-| Icons     | lucide-react                                |
-
-## 📁 Project Structure
-
-```
-tripwise/
-├── app/
-│   ├── api/generate-itinerary/route.js   # Gemini API route
-│   ├── globals.css                        # Tailwind + custom styles
-│   ├── layout.js                          # Root layout
-│   └── page.js                            # Main page
-├── components/
-│   ├── ApiKeySettings.js                  # API key localStorage panel
-│   ├── ErrorBanner.js                     # Dismissible error messages
-│   ├── ItineraryCard.js                   # Boarding-pass day card
-│   ├── LeafletMap.js                      # Leaflet map (client-only)
-│   ├── MapView.js                         # Dynamic-import wrapper
-│   └── TripForm.js                        # Trip input form
-└── lib/
-    └── geocode.js                         # Nominatim geocoding utility
-```
-
-## License
-
-MIT
+_Built with passion for students who love to explore._
