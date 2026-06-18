@@ -1,26 +1,72 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ── Tailwind v4 theme tokens ── */
+@theme {
+  --color-harbor: #11707A;
+  --color-sunset: #FF6B5B;
+  --color-compass: #E8A93C;
+  --color-fog: #F6F5F1;
+  --color-midnight: #1B2430;
+  --color-moss: #4C7A52;
+
+  --font-heading: 'Space Grotesk', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+/* ── Base styles ── */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-fog);
+  color: var(--color-midnight);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+}
+
+/* ── Boarding pass / ticket stub card ── */
+.boarding-pass {
+  background: white;
+  border-radius: 1rem;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.07), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #e5e0d8;
+}
+
+.perforation-line {
+  border-top: 2px dashed #d1cdc6;
+  margin: 0 20px;
+  position: relative;
+}
+
+.perforation-line::before,
+.perforation-line::after {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  background: var(--color-fog);
+  border-radius: 50%;
+  top: -10px;
+}
+
+.perforation-line::before {
+  left: -30px;
+}
+
+.perforation-line::after {
+  right: -30px;
+}
+
+.cost-display {
+  font-family: var(--font-mono);
+}
+
+/* Leaflet z-index override */
+.leaflet-container {
+  z-index: 0;
 }
