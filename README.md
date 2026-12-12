@@ -13,6 +13,26 @@ TripWise is a premium AI-powered travel planning application designed to help st
 - **Survival Budget Guardrails**: Built-in mathematical validation ensures travel plans never drop below a "survival baseline" of $10/day per person.
 - **Dynamic Budgeting**: Funds are intelligently distributed across the entire trip to prevent budget exhaustion in the final days.
 
+## 🔁 TripWise v1 vs v2
+
+| Feature | v1 (Previous) | v2 (Current) |
+|---------|---------------|--------------|
+| **AI model selection** | Hard-coded fixed model per provider | Discovers available models via each provider's `/models` endpoint; picks your preferred model if available, else falls back to a known-good chat family |
+| **AI token budget** | `max_tokens: 2048` — 5-day JSON chunks often got cut off mid-object | `max_tokens: 4096` — comfortable headroom for full 5-day chunks |
+| **JSON mode handling** | Hard-fails if provider rejects `response_format` | Retries once without `response_format` on 400 instead of failing |
+| **Day-range guarantee** | AI could return fewer days than requested | Verifies all requested days returned; sends reminder + retries once if short |
+| **Day numbering** | Day numbers could restart at 1 for every 5-day chunk | Day numbers normalized across all chunks (no duplicates) |
+| **Generation UI** | No progress indicator while AI works | Progress bar showing `{from, to, total}` days + scrolling skeleton loader |
+| **Geocoding** | All places geocoded at once, no feedback | Pins appear one-by-one; live "Pinning X/Y" counter on the map |
+| **Map retry** | No way to retry a failed map lookup | "Retry map lookup" button for the last generated itinerary |
+| **Map layout** | Collapsed to a thin vertical line (`flex items-center justify-center`) | Explicit-height block container so the map fills its space |
+| **Map pins** | All pins the same brand colour | Each day's pins use a distinct day colour |
+| **Map routes** | Pins only, no connecting lines | Dashed route line per day, connecting pins in visiting order |
+| **Place images** | None | Wikipedia thumbnail image in each map popup (cached in localStorage) |
+| **Geocode accuracy** | Search by place name only | Destination-anchored search; rejects pins implausibly far from the destination |
+| **Error messages** | Generic "service unavailable" | Specific types: `invalid_key` (401), `parse` (502), `quota` (429), `server` (503) |
+| **Budget clarity** | Remaining budget shown as-is | Shown as total for the whole group; every `estimatedCost` is group-total, not per-person |
+
 ## 🛠️ Technical Challenges & Solutions
 
 ### 1. The "OKLAB" PDF Crash
