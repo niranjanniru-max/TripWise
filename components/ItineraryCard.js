@@ -8,7 +8,11 @@ const TIME_COLORS = {
   Evening: 'bg-harbor/30 text-harbor',
 };
 
-export default function ItineraryCard({ day, index }) {
+export default function ItineraryCard({ day, index, places = [] }) {
+  const placeImage = (placeName) => {
+    const p = places.find((pl) => pl.placeName === placeName);
+    return p?.imageUrl || null;
+  };
   return (
     <div className="boarding-pass flex flex-col">
       {/* Stub header */}
@@ -76,6 +80,13 @@ export default function ItineraryCard({ day, index }) {
               </div>
 
               <div className="bg-fog/50 rounded-2xl p-4 border border-midnight/5">
+                {placeImage(act.placeName) && (
+                  <img
+                    src={placeImage(act.placeName)}
+                    alt={act.placeName}
+                    className="w-full h-32 object-cover rounded-xl mb-3"
+                  />
+                )}
                 <p className="text-sm text-midnight/70 leading-relaxed font-body font-medium">{act.description}</p>
                 
                 {act.budgetTip && (

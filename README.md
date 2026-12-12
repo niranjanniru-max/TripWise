@@ -46,3 +46,28 @@ _Machine Learning Engineer | Python Developer_
 ---
 
 _Built with passion for students who love to explore._
+
+## ▶️ Running locally
+
+```bash
+npm install          # first time only
+npm run dev          # http://localhost:3000
+```
+
+Add an AI key either in the app (**Settings** → Groq / Together AI key) or in a `.env.local` file:
+
+```
+GROQ_API_KEY=gsk_your_key_here
+# TOGETHER_API_KEY=your_key_here   (optional fallback)
+```
+
+Restart the dev server after editing `.env.local`. If the UI looks stale after pulling changes,
+delete the `.next` folder and start again.
+
+## 🩹 Troubleshooting
+
+- **Map shows only a vertical line** – the map's parent element must be a normal block with an explicit
+  height (not a `flex items-center justify-center` container). Fixed in `app/page.js`.
+- **Pins missing / "Map data unavailable"** – Nominatim allows 1 request/second, so pins appear one by one;
+  press *Retry map lookup* if you were offline.
+- **"API key was rejected"** – check the provider selected in Settings matches the key (Groq keys start with `gsk_`).

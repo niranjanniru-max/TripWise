@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useCallback, useRef } from 'react';
-import dynamic from 'next/dynamic';
 import { 
   Compass, 
   Plane, 
@@ -18,11 +17,10 @@ import ItineraryCard from '@/components/ItineraryCard';
 import ApiKeySettings from '@/components/ApiKeySettings';
 import DeveloperModal from '@/components/DeveloperModal';
 import ErrorBanner from '@/components/ErrorBanner';
+import MapView from '@/components/MapView';
+import { ItinerarySkeleton, MapSkeleton } from '@/components/Skeletons';
 import { geocodeItinerary } from '@/lib/geocode';
 import { getSavedAiConfig } from '@/components/ApiKeySettings';
-
-// Load map with SSR disabled
-const MapView = dynamic(() => import('@/components/MapView'), { ssr: false });
 
 export default function HomePage() {
   const [loading, setLoading] = useState(false);
@@ -30,9 +28,13 @@ export default function HomePage() {
   const [error, setError] = useState(null);
   const [itinerary, setItinerary] = useState(null);
   const [places, setPlaces] = useState([]);
+  const [geocodeError, setGeocodeError] = useState(null);
   const [activeDay, setActiveDay] = useState(1);
+  const [progress, setProgress] = useState(null); // { from, to, total } while the AI is generating
+  const [geoProgress, setGeoProgress] = useState({ done: 0, total: 0 });
   const [isDevModalOpen, setIsDevModalOpen] = useState(false);
   const itineraryRef = useRef(null);
+  const skeletonRef = useRef(null);
   const fullItineraryRef = useRef(null); // Ref for hidden printable view
   
   // Use a ref to track loading state synchronously to prevent rapid double-clicks
@@ -92,7 +94,12 @@ Please adjust your parameters by either:
     setError(null);
     setItinerary(null);
     setPlaces([]);
+    setGeocodeError(null);
     setActiveDay(1);
+    setProgress({ from: 1, to: Math.min(5, days), total: days });
+    setTimeout(() => {
+      skeletonRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
 
     const totalDays = days;
     const chunkSize = 5;
@@ -104,7 +111,8 @@ Please adjust your parameters by either:
     try {
       for (let startDay = 1; startDay <= totalDays; startDay += chunkSize) {
         const endDay = Math.min(startDay + chunkSize - 1, totalDays);
-        
+        setProgress({ from: startDay, to: endDay, total: totalDays });
+
         const res = await fetch('/api/generate-itinerary', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -120,19 +128,34 @@ Please adjust your parameters by either:
 
         const json = await res.json();
 
-        if (json.error) {
-          setError({ type: json.type, message: json.message });
+        if (json.error || !json.itinerary) {
+          setError({
+            type: json.type || 'unknown',
+            message: json.message || 'Something went wrong while generating the itinerary.',
+          });
           setLoading(false);
+          setProgress(null);
           isRequesting.current = false;
           return;
         }
 
-        const newDays = json.itinerary.days || [];
+        // BUG FIX: the AI often restarts day numbering at 1 for every 5-day chunk (giving
+        // duplicate "Day 1, Day 2…" tabs that select several cards at once), may send more days
+        // than asked, and may return costs as strings. Normalise everything here.
+        const wantedDays = endDay - startDay + 1;
+        const newDays = (json.itinerary.days || []).slice(0, wantedDays).map((d, i) => ({
+          ...d,
+          day: startDay + i,
+          activities: (Array.isArray(d.activities) ? d.activities : []).map((act) => ({
+            ...act,
+            estimatedCost: Number(act.estimatedCost) || 0,
+          })),
+        }));
         combinedDays = [...combinedDays, ...newDays];
-        
+
         // Calculate costs from returned chunk and subtract from budget
         const chunkCost = newDays.reduce((sum, day) => {
-          return sum + (day.activities?.reduce((daySum, act) => daySum + (act.estimatedCost || 0), 0) || 0);
+          return sum + day.activities.reduce((daySum, act) => daySum + act.estimatedCost, 0);
         }, 0);
         currentRemainingBudget -= chunkCost;
 
@@ -156,6 +179,7 @@ Please adjust your parameters by either:
 
       setItinerary(finalItinerary);
       setLoading(false);
+      setProgress(null);
       isRequesting.current = false;
 
       // Scroll to results
@@ -165,11 +189,21 @@ Please adjust your parameters by either:
 
       // Geocode places sequentially (don't block render)
       setGeocoding(true);
+      setGeocodeError(null);
+      setGeoProgress({ done: 0, total: 0 });
       try {
-        const geocoded = await geocodeItinerary(finalItinerary);
+        // onProgress lets pins appear on the map one by one instead of after the whole list
+        const geocoded = await geocodeItinerary(finalItinerary, (soFar, done, total) => {
+          setPlaces(soFar);
+          setGeoProgress({ done, total });
+        });
         setPlaces(geocoded);
-      } catch {
-        // Geocoding failure is non-fatal
+        if (geocoded.length === 0) {
+          setGeocodeError('No locations could be mapped for this destination.');
+        }
+      } catch (err) {
+        console.error('[GEOCODE ERROR]', err.message);
+        setGeocodeError('Map lookup failed. Check your internet connection.');
       } finally {
         setGeocoding(false);
       }
@@ -179,9 +213,33 @@ Please adjust your parameters by either:
         message: "Couldn't reach the AI service. Check your internet connection and try again.",
       });
       setLoading(false);
+      setProgress(null);
       isRequesting.current = false;
     }
   }, []);
+
+  // Retry geocoding for the last generated itinerary
+  const retryGeocode = useCallback(async () => {
+    if (!itinerary) return;
+    setGeocoding(true);
+    setGeocodeError(null);
+    setGeoProgress({ done: 0, total: 0 });
+    try {
+      const geocoded = await geocodeItinerary(itinerary, (soFar, done, total) => {
+        setPlaces(soFar);
+        setGeoProgress({ done, total });
+      });
+      setPlaces(geocoded);
+      if (geocoded.length === 0) {
+        setGeocodeError('No locations could be mapped for this destination.');
+      }
+    } catch (err) {
+      console.error('[GEOCODE RETRY ERROR]', err.message);
+      setGeocodeError('Map lookup failed. Check your internet connection.');
+    } finally {
+      setGeocoding(false);
+    }
+  }, [itinerary]);
 
   const handleDownloadPDF = useCallback(async () => {
     // Ensure we have the full hidden view ref
@@ -310,6 +368,13 @@ Please adjust your parameters by either:
           <TripForm onSubmit={handleSubmit} loading={loading} />
         </div>
 
+        {/* Loading skeleton (shown while the AI is generating) */}
+        {loading && !itinerary && (
+          <div ref={skeletonRef} className="scroll-mt-24">
+            <ItinerarySkeleton progress={progress} />
+          </div>
+        )}
+
         {/* Results */}
         {itinerary && (
           <div ref={itineraryRef} className="space-y-12 animate-in fade-in slide-in-from-bottom-5 duration-700">
@@ -368,7 +433,7 @@ Please adjust your parameters by either:
               </div>
               <div className="space-y-8">
                 {itinerary.days.map((day, i) => (
-                  <ItineraryCard key={`pdf-${day.day}`} day={day} index={i} />
+                  <ItineraryCard key={`pdf-${day.day}`} day={day} index={i} places={places} />
                 ))}
               </div>
               {itinerary.budgetSavingTips?.length > 0 && (
@@ -384,8 +449,7 @@ Please adjust your parameters by either:
             </div>
 
             {/* Map */}
-            {(places.length > 0 || geocoding) && (
-              <div>
+            <div>
                 <h2 className="font-heading font-bold text-2xl text-midnight mb-4 flex items-center gap-3">
                   <MapIcon className="text-harbor" size={24} />
                   Visual Route
@@ -395,11 +459,42 @@ Please adjust your parameters by either:
                     </span>
                   )}
                 </h2>
-                <div className="rounded-3xl overflow-hidden border-4 border-white shadow-xl">
+                {/* ROOT-CAUSE FIX: this wrapper used to be `flex items-center justify-center`, which
+                    shrank the map to zero width (the "vertical line"). It is now a plain block
+                    with an explicit height so the map can fill it. */}
+                <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl h-[420px] bg-white">
                   {places.length > 0 && <MapView places={places} />}
+
+                  {/* Nothing pinned yet: animated skeleton while we look up locations */}
+                  {places.length === 0 && geocoding && (
+                    <div className="absolute inset-0">
+                      <MapSkeleton height="100%" label="Preparing your map…" />
+                    </div>
+                  )}
+
+                  {/* Pins are still arriving: small live counter on top of the map */}
+                  {places.length > 0 && geocoding && geoProgress.total > 0 && (
+                    <div className="absolute top-3 right-3 z-[500] bg-white/90 backdrop-blur px-3 py-1.5 rounded-full shadow-md text-[10px] font-bold uppercase tracking-widest text-harbor flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-sunset animate-pulse" />
+                      Pinning {geoProgress.done}/{geoProgress.total}
+                    </div>
+                  )}
+
+                  {/* Finished but nothing could be mapped */}
+                  {places.length === 0 && !geocoding && (
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-midnight/40">
+                      <MapIcon size={20} className="text-midnight/20" />
+                      <p className="font-body font-bold text-xs uppercase tracking-widest">{geocodeError || 'Map data unavailable'}</p>
+                      <button
+                        onClick={retryGeocode}
+                        className="mt-1 text-[10px] font-bold text-harbor underline underline-offset-2 hover:text-harbor/80"
+                      >
+                        Retry map lookup
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
 
             {/* Day Selection Tab Bar */}
             <div className="space-y-6">
@@ -428,7 +523,7 @@ Please adjust your parameters by either:
 
               <div className="animate-in fade-in slide-in-from-right-5 duration-500">
                 {itinerary.days.filter(d => d.day === activeDay).map((day, i) => (
-                  <ItineraryCard key={day.day} day={day} index={i} />
+                  <ItineraryCard key={day.day} day={day} index={i} places={places} />
                 ))}
               </div>
             </div>

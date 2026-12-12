@@ -12,11 +12,16 @@ export default function ApiKeySettings() {
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem(LS_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      setConfig(parsed);
-      setSaved(parsed);
+    try {
+      const stored = localStorage.getItem(LS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setConfig(parsed);
+        setSaved(parsed);
+      }
+    } catch {
+      // corrupted / blocked storage: fall back to defaults instead of crashing the page
+      localStorage.removeItem(LS_KEY);
     }
   }, []);
 
@@ -68,8 +73,8 @@ export default function ApiKeySettings() {
                   onChange={(e) => setConfig({ ...config, provider: e.target.value })}
                   className="w-full appearance-none border border-midnight/15 rounded-xl px-4 py-2.5 text-sm bg-fog focus:outline-none focus:ring-2 focus:ring-harbor/40 cursor-pointer"
                 >
-                  <option value="groq">Groq (Llama 3.3 70B)</option>
-                  <option value="together">Together AI (Llama 3.1 8B)</option>
+                  <option value="groq">Groq</option>
+                  <option value="together">Together AI</option>
                 </select>
                 <ChevronDown size={14} className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-midnight/40" />
               </div>
